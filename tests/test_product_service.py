@@ -78,7 +78,7 @@ def test_get_all_products(db_session: Session):
     )
     db_session.flush()
 
-    products = service.get_all_products()
+    products, total = service.get_all_products()
     skus = {product.sku for product in products}
 
     assert "ALL-LAPTOP-001" in skus

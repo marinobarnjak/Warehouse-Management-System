@@ -55,7 +55,7 @@ def test_get_all_suppliers(supplier_service, db_session: Session):
     supplier_service.create_supplier("Supplier B")
     db_session.flush()
 
-    suppliers = supplier_service.get_all_suppliers()
+    suppliers, total = supplier_service.get_all_suppliers()
     names = {supplier.name for supplier in suppliers}
 
     assert "Supplier A" in names
