@@ -1,3 +1,4 @@
+from datetime import date, datetime, time, timedelta
 from sqlalchemy import func, select, desc
 from sqlalchemy.orm import Session
 from models.product import Product
@@ -34,7 +35,7 @@ class InventoryService():
         stock_movement.product = product
 
         self.session.info.setdefault("log_events", []).append(
-            f"Stock received: SKU={sku}, quantity={quantity}, new_stock={stock_movement.quantity}"
+            f"Stock received: SKU={sku}, quantity={quantity}, new_stock={product.quantity}"
             )
 
         self.session.add(stock_movement)
@@ -101,7 +102,9 @@ class InventoryService():
             page: int = 1, 
             page_size: int = 10, 
             sku: str | None = None,
-            movement_type: str | None = None
+            movement_type: str | None = None,
+            date_from: date | None = None,
+            date_to: date | None = None,
             ) -> tuple[list[StockMovement], int]:
 
         offset = (page-1) * page_size
@@ -116,6 +119,19 @@ class InventoryService():
             stmt = stmt.where(
                 StockMovement.movement_type == movement_type
             )
+
+        if date_from and date_to and date_from > date_to:
+            raise ValidationError("date_from cannot be after date_to")
+        
+        if date_from:
+            start_datetime = datetime.combine(date_from, time.min)
+            stmt = stmt.where(StockMovement.created_at >= start_datetime)
+        
+        if date_to:
+            start_date = datetime.combine(date_to, time.min)
+            start_date = start_date + timedelta(days=1)
+            stmt = stmt.where(StockMovement.created_at < start_date)
+            
         count_stmt = select(func.count()).select_from(stmt.subquery())
         total = self.session.scalar(count_stmt) or 0
         

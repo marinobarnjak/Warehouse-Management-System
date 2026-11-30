@@ -30,7 +30,7 @@ def create_supplier(supplier_create: SupplierCreate, session: Session = Depends(
 def get_all_suppliers(
     page: int = Query(1, gt=0), 
     page_size: int = Query(10, ge=1, le=100), 
-    search: str = Query(default=None, max_length=100),
+    search: str | None = Query(default=None, max_length=100),
     session: Session = Depends(get_db)
     ):
 
@@ -70,11 +70,20 @@ def add_product_to_supplier(
         "sku": supplier_add_product.sku
     }
 
-@router.get("/{supplier_id}/products", response_model=list[ProductResponse])
-def get_supplier_products(supplier_id: int, session: Session = Depends(get_db)):
-    supplier = SupplierService(session).get_supplier(supplier_id)
+@router.get("/{supplier_id}/products", response_model=PaginatedResponse[ProductResponse])
+def get_supplier_products(
+    supplier_id: int, 
+    page: int = Query(1, gt=0), 
+    page_size: int = Query(10, ge=1, le=100), 
+    search: str | None = Query(default=None, max_length=100),
+    session: Session = Depends(get_db)
+    ):
+    products, total = SupplierService(session).get_supplier_products(supplier_id, page, page_size, search)
 
-    if supplier is None: 
-        raise NotFoundError("Supplier cannot be found")
-
-    return supplier.products
+    return PaginatedResponse[ProductResponse](
+            items=products,
+            total=total, 
+            page=page, 
+            page_size=page_size, 
+            total_pages=math.ceil(total / page_size)
+        )

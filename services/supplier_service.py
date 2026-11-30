@@ -1,8 +1,9 @@
 from sqlalchemy.orm import Session
+from models.product import Product
 from models.supplier import Supplier
 from sqlalchemy import select, or_, func
 from services.product_service import ProductService
-from exceptions.business import NotFoundError, ValidationError, ConflictError
+from exceptions.business import NotFoundError
 
 class SupplierService():
     def __init__(self, session: Session) -> None:
@@ -70,4 +71,41 @@ class SupplierService():
             supplier.products.append(product)
 
         return supplier
-        
+
+    def get_supplier_products(
+            self,
+            supplier_id: int, 
+            page: int = 1, 
+            page_size: int = 10,
+            search: str | None = None
+            ) -> tuple[list[Product], int]:
+
+        supplier = self.get_supplier(supplier_id)
+
+        if not supplier:
+            raise NotFoundError("Supplier with given ID does not exist")
+
+        offset = (page-1) * page_size
+        stmt = select(Product)
+
+        stmt = stmt.join(Product.suppliers).where(
+            Supplier.id == supplier_id
+        )
+
+        if search:
+            stmt = stmt.where(
+                or_(
+                    Product.name.ilike(f"%{search}%"),
+                    Product.sku.ilike(f"%{search}%")
+                )
+            )
+
+        count_stmt = select(func.count()).select_from(stmt.subquery())
+        total = self.session.scalar(count_stmt) or 0
+
+        stmt = stmt.order_by(
+            Product.id).limit(page_size).offset(offset)
+
+        products = self.session.scalars(stmt).all()
+
+        return products, total
